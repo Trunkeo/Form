@@ -11,3 +11,27 @@ h1,h2,h3,p{margin:0;overflow-wrap:anywhere}h1{font-size:clamp(2rem,7.5vw,3rem);l
 .field{display:flex;flex-direction:column;gap:.3rem;font-size:.8125rem;color:var(--muted);min-width:0}.check{min-height:44px;display:flex;align-items:center;gap:.55rem;cursor:pointer}.fields-row>.field{flex:1 1 0}.fields-row>button{margin-top:auto}.muted{color:var(--muted)}.error{border:1px solid #764844;border-radius:10px;background:#2c1e1d;color:#ffb5ad;padding:.72rem;overflow-wrap:anywhere}.set-row.done{border-color:#52694a}.timer{position:sticky;top:calc(.25rem + env(safe-area-inset-top));z-index:2;border-color:#4a6540;color:var(--accent);font-variant-numeric:tabular-nums}
 .bottom-nav{position:fixed;inset:auto 0 0;margin:auto;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,760px);border:1px solid var(--border);border-bottom:0;border-radius:15px 15px 0 0;background:var(--nav);padding:.25rem max(.3rem,env(safe-area-inset-right)) calc(.2rem + env(safe-area-inset-bottom)) max(.3rem,env(safe-area-inset-left))}.bottom-nav button{flex-direction:column;gap:.24rem;padding:.35rem .1rem;border:none;border-radius:9px;min-height:54px;background:transparent;color:var(--muted);font-size:clamp(.65rem,2.7vw,.76rem);font-weight:620;white-space:nowrap}.bottom-nav button[aria-current=page]{color:var(--accent);background:#283624}
 @media(min-width:650px){.app-shell{padding-inline:1.5rem}.card{padding:1.1rem}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Training: one touch-sized row per set, details on demand. */
+.set-sheet{--set-cols:54px minmax(0,1fr) 46px;min-width:0}
+.set-sheet-two{--set-cols:54px minmax(0,1fr) minmax(0,1fr) 46px}
+.set-grid{display:grid;grid-template-columns:var(--set-cols);align-items:center;gap:6px}
+.set-head{font-size:.72rem;color:var(--muted);padding-bottom:3px}
+.set-head span:last-child{text-align:center}
+.set-line{border-top:1px solid var(--border)}
+.set-line>.set-grid{padding-block:3px}
+.set-grid .field{font-size:0;gap:0}
+.set-grid input{font-size:16px;text-align:center;padding:4px}
+.set-grid button{min-width:44px;min-height:44px;padding:4px}
+.set-index{background:transparent;border-color:transparent;font-variant-numeric:tabular-nums;gap:2px}
+.set-index small{display:block;color:var(--muted);font-size:.62rem}
+.set-index>span:last-child{font-size:.8rem;color:var(--muted)}
+.set-more:not([hidden]){display:grid;gap:.45rem;background:var(--surface);padding:4px 0 8px}
+.set-more .field,.set-note>summary{font-size:.81rem}
+.set-line.marked .set-index{color:var(--accent)}
+.workout-breakdown .workout-result-summary{color:var(--text);padding-block:4px}
+.workout-breakdown .workout-result-summary>span{display:inline}
+.workout-breakdown .muscle-tags{display:flex;flex-wrap:wrap;gap:.35rem}
+.workout-breakdown .muscle-tags span{background:#242a22;border-radius:20px;padding:2px 8px}
+.workout-breakdown .workout-compare{border-left:2px solid #536648;padding-left:.65rem}
+.workout-breakdown .workout-sets-list{list-style:none;margin:0;padding:0;display:grid;gap:.25rem}

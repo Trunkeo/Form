@@ -3,6 +3,7 @@ import json, os, re, tempfile, threading
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
@@ -133,6 +134,53 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
  expect(p2.get_by_role('region',name='Добавить еду').get_by_role('button',name=re.compile('^Борщ'))).to_be_visible()
  fit(p2)
  c2.close()
+
+ c3=browser.new_context(viewport={'width':375,'height':812},has_touch=True,is_mobile=True,service_workers='block')
+ p3=c3.new_page();p3.set_default_timeout(10000);p3.goto(URL);button(p3,'Пропустить').click();nav(p3,'Тренировки')
+ p3.get_by_label('Дата',exact=True).fill((date.today()-timedelta(days=1)).isoformat())
+ button(p3,'Свободная тренировка').click()
+ def add_ex(id):
+  p3.get_by_role('combobox',name='Упражнение',exact=True).select_option(id)
+  button(p3,'Добавить в тренировку').click()
+ add_ex('form-ex-05')
+ first=p3.locator('section.card').filter(has=p3.get_by_role('heading',name='Подтягивания',exact=True))
+ expect(first.locator('.set-line')).to_have_count(3)
+ height=first.locator('.set-sheet').bounding_box()['height']
+ assert height<=185,height
+ assert first.locator('.set-grid button').evaluate_all("bs=>bs.every(b=>b.getBoundingClientRect().width>=44 && b.getBoundingClientRect().height>=44)")
+ first.get_by_role('button',name='Отметить подход 1').click()
+ first.get_by_role('button',name='Отметить подход 2').click()
+ first.get_by_role('button',name='Отметить подход 3').click()
+ button(p3,'Завершить тренировку').click()
+ expect(p3.get_by_text('Пока нет прошлых рабочих подходов')).to_be_visible()
+ button(p3,'К тренировкам').click()
+ p3.get_by_label('Дата',exact=True).fill(date.today().isoformat())
+ button(p3,'Свободная тренировка').click()
+ add_ex('form-ex-05')
+ first=p3.locator('section.card').filter(has=p3.get_by_role('heading',name='Подтягивания',exact=True))
+ first.get_by_label('Повторы',exact=True).first.fill('10')
+ first.get_by_role('button',name='Отметить подход 1').click()
+ first.get_by_role('button',name='Отметить подход 2').click()
+ first.get_by_role('button',name='Настройки подхода 3',exact=True).click()
+ first.get_by_role('button',name='Рабочий',exact=True).click()
+ expect(first.get_by_role('button',name='Разминка',exact=True)).to_be_visible()
+ first.get_by_label('Повторы',exact=True).nth(2).fill('20')
+ first.get_by_role('button',name='Отметить подход 3').click()
+ add_ex('form-ex-17')
+ bars=p3.locator('section.card').filter(has=p3.get_by_role('heading',name='Отжимания на брусьях',exact=True))
+ bars.get_by_role('button',name='Отметить подход 1').click()
+ button(p3,'Завершить тренировку').click()
+ muscles=p3.get_by_role('region',name='Основные группы')
+ expect(muscles).to_contain_text('Спина · 2 подх.')
+ expect(muscles).to_contain_text('Трицепс · 1 подх.')
+ report=p3.get_by_role('region',name='Разбивка по упражнениям')
+ expect(report).to_contain_text('8 → 10 повт. · +25%')
+ expect(report).to_contain_text('Дополнительно: Бицепс')
+ expect(report).to_contain_text('Дополнительно: Грудь')
+ expect(report).to_contain_text('18 повт. всего')
+ fit(p3)
+ print(f'PASS: compact 3-set table {height:.0f}px at 375px; 44px targets, breakdown, warm-up exclusion, and +25% baseline.')
+ c3.close()
  print('PASS: dish lookup, OFF title-only, portions, offline cache; goal routing/persistence, adult estimate, teen gate, subpath PWA, Russian food, recipe/edit, saved workout/rest/previous, body chart, valid/invalid backup, offline reload and local search, mobile width and no page errors.')
  browser.close()
 

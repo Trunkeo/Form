@@ -1,3 +1,4 @@
+import {exerciseInsight,nearestWorkHistory,type HistoryGroup} from './insights'
 import {db} from '../storage'
 import {BUILTIN_EXERCISES,DEFAULT_PLAN,localDate,localDay,volume,workSets,weighted} from './model'
 import {workoutValidators} from './schema'
@@ -34,7 +35,7 @@ function blankSet(s:WorkoutSessionExercise,order:number,prev?:WorkoutSet):Workou
  return {id:newId(),sessionId:s.sessionId,sessionExerciseId:s.id,order,weight:prev?.weight??0,reps:prev?.reps??(s.kind==='time'||s.kind==='cardio'?0:s.repMin),seconds:prev?.seconds??(s.kind==='time'||s.kind==='cardio'?60:0),distanceKm:prev?.distanceKm??0,warmup:false,done:false}
 }
 async function createRows(s:WorkoutSession,x:Exercise,order:number,plan:Plan){
- const group:WorkoutSessionExercise={...plan,id:newId(),sessionId:s.id,exerciseId:x.id,name:x.name,muscle:x.muscle,kind:x.kind,order,notes:''}
+ const group:WorkoutSessionExercise={...plan,id:newId(),sessionId:s.id,exerciseId:x.id,name:x.name,muscle:x.muscle,secondary:[...x.secondary],kind:x.kind,order,notes:''}
  const previous=workSets(await previousFor(x.id,s.startedAt,s.id));await sessionExercises().add(group)
  await sets().bulkAdd(Array.from({length:group.setsTarget},(_,i)=>blankSet(group,i,previous[i]??previous.at(-1))))
 }
@@ -101,23 +102,33 @@ export async function changeSessionDate(s:WorkoutSession,date:string){
 export async function cancelSession(id:string){await db.transaction('rw',[sessions(),sessionExercises(),sets()],async()=>{await sets().where('sessionId').equals(id).delete();await sessionExercises().where('sessionId').equals(id).delete();await sessions().delete(id)})}
 export const sessionTotals=(rows:Awaited<ReturnType<typeof readSession>>)=>({exercises:rows.filter(r=>r.sets.some(s=>s.done)).length,sets:rows.reduce((n,r)=>n+workSets(r.sets).length,0),volume:rows.reduce((n,r)=>n+volume(r.ex.kind,r.sets),0)})
 export async function getSummary(s:WorkoutSession){
- const rows=await readSession(s.id),totals=sessionTotals(rows)
- const prior=s.templateId?(await sessions().where('templateId').equals(s.templateId).toArray()).filter(x=>x.finishedAt!==undefined&&x.startedAt<s.startedAt).sort((a,b)=>b.startedAt-a.startedAt)[0]:undefined
+ const current=await readSession(s.id),totals=sessionTotals(current)
+ const ids=[...new Set(current.map(x=>x.ex.exerciseId))]
+ const related=ids.length?await sessionExercises().where('exerciseId').anyOf(ids).toArray():[]
+ const known=(await sessions().bulkGet([...new Set(related.map(x=>x.sessionId))])).filter((x):x is WorkoutSession=>!!x&&x.finishedAt!==undefined&&x.id!==s.id&&x.startedAt<s.startedAt)
+ const meta=new Map(known.map(h=>[h.id,h]));const eligible=related.filter(g=>meta.has(g.sessionId))
+ const historySets=eligible.length?await sets().where('sessionExerciseId').anyOf(eligible.map(g=>g.id)).toArray():[]
+ const grouped=new Map<string,WorkoutSet[]>()
+ for(const row of historySets){const group=grouped.get(row.sessionExerciseId)??[];group.push(row);grouped.set(row.sessionExerciseId,group)}
  const pr:string[]=[]
- for(const item of rows){
-   const all=await sessionExercises().where('exerciseId').equals(item.ex.exerciseId).toArray()
-   const historical=new Set((await sessions().bulkGet(all.map(g=>g.sessionId))).filter((x):x is WorkoutSession=>x!==undefined&&x.finishedAt!==undefined&&x.startedAt<s.startedAt).map(x=>x.id))
-   const hist=all.filter(g=>historical.has(g.sessionId)).map(g=>g.id)
-   const prev=hist.length?workSets(await sets().where('sessionExerciseId').anyOf(hist).toArray()):[], now=workSets(item.sets)
-   if(!prev.length||!now.length)continue
-   const best=Math.max(...now.map(x=>x.weight))
-   if(weighted(item.ex.kind)&&best>Math.max(...prev.map(x=>x.weight))){pr.push(item.ex.name+': '+best+' кг');continue}
-   const reps=new Map<number,number>();for(const x of prev) reps.set(x.weight,Math.max(reps.get(x.weight)??0,x.reps))
-   const r=now.filter(x=>reps.has(x.weight)&&x.reps>(reps.get(x.weight)??0)).sort((a,b)=>b.reps-a.reps)[0]
-   if(r){pr.push(item.ex.name+': '+r.reps+' повт.');continue}
-   const sec=Math.max(...now.map(x=>x.seconds));if((item.ex.kind==='time'||item.ex.kind==='cardio')&&sec>Math.max(...prev.map(x=>x.seconds)))pr.push(item.ex.name+': '+sec+' с')
- }
- return {rows,totals,prior:prior?sessionTotals(await readSession(prior.id)):undefined,pr}
+ const rows=current.map(item=>{
+  const ex=item.ex,bySession=new Map<string,HistoryGroup>()
+  for(const g of eligible){if(g.exerciseId!==ex.exerciseId||g.kind!==ex.kind)continue;const h=meta.get(g.sessionId)!;const group=bySession.get(h.id)??{id:h.id,date:h.date,startedAt:h.startedAt,sets:[]};group.sets.push(...(grouped.get(g.id)??[]));bySession.set(h.id,group)}
+  const history=[...bySession.values()],nearest=nearestWorkHistory(history),insight=exerciseInsight(ex.kind,item.sets,nearest?.sets)
+  const prev=history.flatMap(h=>workSets(h.sets)),now=insight.work
+  if(prev.length&&now.length){
+   const max=(z:WorkoutSet[],f:'weight'|'seconds'|'reps')=>z.reduce((v,r)=>Math.max(v,r[f]),0)
+   if(weighted(ex.kind)&&max(now,'weight')>max(prev,'weight'))pr.push(ex.name+': '+max(now,'weight')+' кг')
+   else if(ex.kind==='bodyweight'||weighted(ex.kind)){
+    const at=(x:WorkoutSet)=>ex.kind==='bodyweight'?0:x.weight
+    const old=new Map<number,number>();for(const x of prev)old.set(at(x),Math.max(old.get(at(x))??0,x.reps))
+    const best=now.filter(x=>old.has(at(x))&&x.reps>old.get(at(x))!).sort((a,b)=>b.reps-a.reps)[0]
+    if(best)pr.push(ex.name+': '+best.reps+' повт.'+(weighted(ex.kind)?' при '+best.weight+' кг':''))
+   }else if(max(now,'seconds')>max(prev,'seconds'))pr.push(ex.name+': '+max(now,'seconds')+' с')
+  }
+  return {...item,insight,previousDate:nearest?.date}
+ })
+ return {rows,totals,pr:[...new Set(pr)]}
 }
 export async function workoutHome(){
  const all=await sessions().toArray(),date=localDate(),start=localDay(date);start.setDate(start.getDate()-((start.getDay()+6)%7))

@@ -54,7 +54,7 @@ function ProfileForm({profile,settings,initial=false}:{profile?:UserProfile;sett
 function Profile({profile,settings,go,initial=false,restoredAt}:{profile?:UserProfile;settings?:AppSettings;go:(tab:Tab,action?:boolean)=>void;initial?:boolean;restoredAt?:number}){
  return <div className="stack"><header className="page-head"><p className="eyebrow">НАСТРОЙКИ</p><h1>{initial?'Начнём?':'Профиль'}</h1>{initial&&<p className="muted">Заполнять ничего не обязательно. Всё можно изменить позже.</p>}</header>
  <ProfileForm key={restoredAt ?? 0} profile={profile} settings={settings} initial={initial}/>
- {!initial&&<><section className="card stack"><h2>Локальные справочники</h2><button onClick={()=>go('nutrition',true)}>Управление продуктами</button><button onClick={()=>go('workout',true)}>Управление упражнениями</button></section><BackupPanel/><section className="card stack"><h2>FORM · v1.2</h2><p className="muted">Личный журнал, не медицинская рекомендация. Для установки в Safari открой «Поделиться» → «На экран Домой».</p></section></>}</div>
+ {!initial&&<><section className="card stack"><h2>Локальные справочники</h2><button onClick={()=>go('nutrition',true)}>Управление продуктами</button><button onClick={()=>go('workout',true)}>Управление упражнениями</button></section><BackupPanel/><section className="card stack"><h2>FORM · v1.3</h2><p className="muted">Личный журнал, не медицинская рекомендация. Для установки в Safari открой «Поделиться» → «На экран Домой».</p></section></>}</div>
 }
 export default function App(){
  const [tab,setTab]=useState(readTab),[date,setDate]=useState(localDate),[action,setAction]=useState<{mode?:'quick'|'manage'|GoalView;seq:number}>({seq:0}),[online,setOnline]=useState(navigator.onLine)
