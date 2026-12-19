@@ -1,0 +1,43 @@
+import {useEffect,useState} from 'react';
+import {useLiveQuery} from 'dexie-react-hooks';
+import {ChevronLeft,ChevronRight,Plus,Star} from 'lucide-react';
+import FoodEditor,{Amount,Macro,Source} from './FoodEditor';
+import QuickAdd from './QuickAdd';
+import Recipes,{type RecipeDraft} from './Recipes';
+import {calculate,dayShift,fmt,localDate,numberInput,scale,sum} from './logic';
+import {copyPrevious,entriesTable,entryTotals,logItems,productsTable,putProduct,readNutritionSeries,readProducts,recentProducts,recipesTable,updateEntry} from './repository';
+import {MEALS,UNITS,type FoodEntry,type FoodProduct,type Meal,type Unit} from './schema';
+import './nutrition.css';
+const tabs={diary:'Дневник',recipes:'Блюда',products:'Продукты',history:'История'};
+type Tab=keyof typeof tabs;
+const labelDate=(x:string)=>new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short'}).format(new Date(x+'T12:00:00'));
+const meals=Object.keys(MEALS) as Meal[];
+export default function Nutrition({quickAdd=0,manage=false}:{quickAdd?:number;manage?:boolean}={}){
+ const [tab,setTab]=useState<Tab>(manage?'products':'diary'),[date,setDate]=useState(localDate),[meal,setMeal]=useState<Meal>('breakfast'),[add,setAdd]=useState(false),[editing,setEditing]=useState<FoodEntry>(),[recipe,setRecipe]=useState<RecipeDraft>(),[food,setFood]=useState<FoodProduct|null>(),[filter,setFilter]=useState(''),[status,setStatus]=useState(''),[error,setError]=useState('');
+ const products=useLiveQuery(readProducts,[],[]),r=useLiveQuery(()=>recipesTable().orderBy('name').toArray(),[],[]),history=useLiveQuery(readNutritionSeries,[],[]);
+ const entries=useLiveQuery(()=>entriesTable().where('date').equals(date).sortBy('createdAt'),[date],[]),recents=useLiveQuery(()=>recentProducts(products),[products],[]);
+ useEffect(()=>{if(quickAdd>0){setTab('diary');setEditing(undefined);setAdd(true)}},[quickAdd]);useEffect(()=>{if(manage)setTab('products')},[manage]);
+ const day=entryTotals(entries),recentWeek=history.filter(x=>x.date>=dayShift(date,-6)&&x.date<=date),week=recentWeek.length?scale(sum(recentWeek),1/recentWeek.length):null;
+ const act=async(fn:()=>Promise<unknown>,done='')=>{setError('');setStatus('');try{await fn();if(done)setStatus(done)}catch(e){setError(e instanceof Error?e.message:'Операция не выполнена.')}};
+ const pickDay=(d:string)=>{if(!d)return;setDate(d);setAdd(false);setEditing(undefined);setStatus('');setError('')};
+ const pickTab=(k:Tab)=>{setTab(k);setError('');setStatus('')};
+ return <div className="n-root n-stack"><div className="n-tabs" aria-label="Разделы питания">{(Object.keys(tabs) as Tab[]).map(k=><button key={k} aria-pressed={tab===k} onClick={()=>pickTab(k)}>{tabs[k]}</button>)}</div>
+ {error&&<p role="alert" className="n-error">{error}</p>}{status&&<p role="status" className="n-success">{status}</p>}
+ {tab==='diary'&&<><div className="n-row n-calendar"><button aria-label="Предыдущий день" onClick={()=>pickDay(dayShift(date,-1))}><ChevronLeft size={18}/></button><label><span>Дата дневника</span><input type="date" value={date} onChange={e=>pickDay(e.target.value)}/></label><button aria-label="Следующий день" onClick={()=>pickDay(dayShift(date,1))}><ChevronRight size={18}/></button></div>
+ <div className="n-card n-stack"><h3>За день</h3>{entries.length?<Macro data={day}/>:<p className="n-muted">На эту дату записей нет.</p>}{!add&&!editing&&<button className="n-primary" onClick={()=>setAdd(true)}><Plus size={18}/> Добавить еду</button>}</div>
+ {add&&<><label>Приём пищи<select value={meal} onChange={e=>setMeal(e.target.value as Meal)}>{meals.map(m=><option key={m} value={m}>{MEALS[m]}</option>)}</select></label><QuickAdd products={products} recent={recents} recipes={r} close={()=>setAdd(false)} save={async items=>{await logItems(date,meal,items);setAdd(false);setStatus('Записано.')}}/></>}
+ {editing&&<EntryEditor key={editing.id} entry={editing} close={()=>setEditing(undefined)} save={async x=>{await updateEntry(x);setEditing(undefined);setStatus('Запись обновлена.')}}/>}
+ {meals.map(m=>{const rows=entries.filter(x=>x.meal===m);return <article key={m} className="n-card n-stack"><div className="n-row n-between"><h3>{MEALS[m]}</h3><button aria-label={'Добавить: '+MEALS[m]} onClick={()=>{setEditing(undefined);setMeal(m);setAdd(true)}}><Plus size={20}/></button></div>
+ {rows.length?<><Macro data={entryTotals(rows)}/>{rows.map(e=><div key={e.id} className="n-row n-between n-entry"><button className="n-result" onClick={()=>{setAdd(false);setEditing(e)}}><b>{e.snapshot.name}</b><small>{fmt(e.amount)} {UNITS[e.unit]} · {fmt(calculate(e.snapshot,e.amount,e.unit)?.kcal??0,0)} ккал</small></button><button aria-label={'Удалить '+e.snapshot.name} onClick={()=>{if(window.confirm('Удалить запись «'+e.snapshot.name+'»?'))void act(()=>entriesTable().delete(e.id),'Запись удалена.')}}>×</button></div>)}</>:<p className="n-muted">Пока пусто.</p>}
+ <div className="n-actions"><button onClick={()=>void act(()=>copyPrevious(date,m),'Предыдущий приём пищи добавлен.')}>Копировать прошлый</button>{rows.length>0&&<button onClick={()=>{setRecipe({name:'',yieldGrams:'',portions:'1',items:rows});pickTab('recipes')}}>Сохранить как блюдо</button>}</div></article>})}</>}
+ {tab==='recipes'&&<Recipes recipes={r} products={products} draft={recipe} onDraft={setRecipe} onError={setError}/>}
+ {tab==='history'&&<><article className="n-card n-stack"><h3>Среднее за 7 дней</h3><p className="n-muted">До {labelDate(date)} включительно · дней с записями: {recentWeek.length} из 7</p>{week?<Macro data={week}/>:<p className="n-muted">Нет данных за этот период.</p>}</article><h3>Дни с записями</h3>{history.length?history.slice().reverse().map(d=><button className="n-card n-result" key={d.date} onClick={()=>{pickDay(d.date);pickTab('diary')}}><b>{d.date}</b><Macro data={d}/></button>):<button onClick={()=>pickTab('diary')}>Открыть дневник</button>}</>}
+ {tab==='products'&&<>{food!==undefined?<FoodEditor key={food?.id??'new'} value={food??undefined} onSave={()=>{setFood(undefined);setStatus('Карточка сохранена.')}} onCancel={()=>setFood(undefined)}/>:<><button className="n-primary" onClick={()=>setFood(null)}>Создать продукт</button><label>Фильтр продуктов<input type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Название или категория"/></label>
+ {products.filter(p=>[p.name,p.category,...p.aliases,p.barcode??''].some(x=>x.toLowerCase().includes(filter.toLowerCase().trim()))).map(p=><article key={p.id} className="n-card n-stack"><div className="n-row n-between"><div><h3>{p.name}</h3><small>{p.category} · на 100 {UNITS[p.base]}</small></div><button aria-pressed={!!p.favorite} aria-label={p.favorite?'Убрать из избранного':'В избранное'} onClick={()=>void act(()=>putProduct({...p,favorite:p.favorite?0:1,updatedAt:Date.now()}))}><Star size={18} fill={p.favorite?'currentColor':'none'}/></button></div><Macro data={p.per100}/><Source data={p}/><div className="n-actions"><button onClick={()=>setFood(p)}>Изменить</button>{p.updatedAt>0&&<button onClick={()=>{if(window.confirm(p.origin==='seed'?'Сбросить изменения карточки?':'Удалить продукт из локальной базы? Записи в дневнике останутся.'))void act(()=>productsTable().delete(p.id))}}>{p.origin==='seed'?'Сбросить карточку':'Удалить'}</button>}</div></article>)}</>}</>}
+ </div>;
+}
+function EntryEditor({entry:e,close,save}:{entry:FoodEntry;close:()=>void;save:(e:FoodEntry)=>Promise<void>}){
+ const [qty,setQty]=useState(String(e.amount)),[unit,setUnit]=useState<Unit>(e.unit),[date,setDate]=useState(e.date),[meal,setMeal]=useState<Meal>(e.meal),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const n=calculate(e.snapshot,numberInput(qty),unit);
+ return <form className="n-card n-stack" onSubmit={async evt=>{evt.preventDefault();if(!n||busy)return;setBusy(true);setError('');try{await save({...e,amount:numberInput(qty),unit,date,meal})}catch(err){setError(err instanceof Error?err.message:'Не удалось сохранить запись.')}finally{setBusy(false)}}}><h3>{e.snapshot.name}</h3><Source data={e.snapshot}/><div className="n-grid2"><label>Дата<input type="date" value={date} onChange={x=>setDate(x.target.value)} required/></label><label>Приём пищи<select value={meal} onChange={x=>setMeal(x.target.value as Meal)}>{meals.map(m=><option key={m} value={m}>{MEALS[m]}</option>)}</select></label></div><Amount snapshot={e.snapshot} qty={qty} unit={unit} setQty={setQty} setUnit={setUnit}/>{n&&<Macro data={n}/>}<div className="n-actions"><button className="n-primary" disabled={!n||busy}>Сохранить запись</button><button type="button" onClick={close}>Отмена</button></div>{error&&<p role="alert" className="n-error">{error}</p>}</form>;
+}
