@@ -7,8 +7,8 @@ import TrainingPanel from './TrainingPanel';
 import NutritionPanel from './NutritionPanel';
 import './progress.css';
 const views=[{id:'body',name:'Тело'},{id:'training',name:'Тренировки'},{id:'nutrition',name:'Питание'}] as const;
-export default function Progress({quickAdd}:{quickAdd?:number}={}){
- const [period,setPeriod]=useState<Period>('month'),[view,setView]=useState<typeof views[number]['id']>('body'),[retry,setRetry]=useState(0);
+export default function Progress({quickAdd, initialView='body'}:{quickAdd?:number; initialView?:typeof views[number]['id']}={}){
+ const [period,setPeriod]=useState<Period>('month'),[view,setView]=useState<typeof views[number]['id']>(initialView),[retry,setRetry]=useState(0);
  const seenQuick=useRef(quickAdd);useEffect(()=>{if(quickAdd&&seenQuick.current!==quickAdd)setView('body');seenQuick.current=quickAdd},[quickAdd]);
  const result=useLiveQuery(async()=>{try{return {data:await readProgress()}}catch{return {error:true} as const}},[retry]);
  return <section className="p-progress" aria-label="Прогресс"><header className="p-header"><h1>Прогресс</h1><p>История и динамика твоих записей.</p></header>

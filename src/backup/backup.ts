@@ -1,6 +1,7 @@
 import { DATA_TABLES, DATABASE_VERSION, db, type FormDatabase } from '../storage'
 import { nutritionValidators } from '../nutrition/schema'
 import { workoutValidators } from '../workout/schema'
+import { isGoal } from '../goals/goal'
 import { isBodyMeasurement } from '../progress/schema'
 
 export interface Backup {
@@ -23,7 +24,7 @@ const validators: Record<string,(x: unknown) => boolean> = {
   bodyMeasurements: isBodyMeasurement,
   profiles: x => isObject(x) && x.id === 'me' && typeof x.name === 'string'
     && x.name.length <= 120 && optional(x, ['heightCm','weightKg'], pos)
-    && optional(x, ['onboardingDone'], flag),
+    && optional(x, ['onboardingDone'], flag) && optional(x, ['goal'], isGoal),
   settings: x => isObject(x) && x.id === 'settings'
     && optional(x,['calorieTarget','proteinTarget','fatTarget','carbsTarget','lastBackupAt'],pos)
     && optional(x,['restSeconds'], v=>typeof v==='number' && Number.isInteger(v) && v>=0 && v<=1800)

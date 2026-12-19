@@ -8,13 +8,23 @@ afterEach(async()=>{ await Promise.all(databases.splice(0).map(db=>db.delete()))
 describe('Резервные копии FORM',()=>{
  it('экспортирует и восстанавливает все записи, сохраняет предыдущую базу',async()=>{
    const src=fresh(),dst=fresh()
-   await src.profiles.put({id:'me',name:'Игорь'})
+   await src.profiles.put({id:'me',name:'Локальный профиль',goal:'muscle'})
    await src.table('bodyMeasurements').put({id:'b',date:'2026-12-19',weightKg:64.5})
    await dst.profiles.put({id:'me',name:'Старая запись'})
    const file=JSON.stringify(await exportBackup(src))
    await restoreBackup(parseBackup(file),dst)
    expect((await exportBackup(dst)).tables).toEqual((await exportBackup(src)).tables)
    expect(parseBackup((await dst.importSafeguards.get('previous'))!.json).tables.profiles).toEqual([{id:'me',name:'Старая запись'}])
+ })
+ it('импортирует прежний профиль без цели и отклоняет неизвестную цель',async()=>{
+   const db=fresh()
+   const b=await exportBackup(db)
+   b.tables.profiles=[{id:'me',name:'Прежний профиль',onboardingDone:true}]
+   await restoreBackup(b,db)
+   expect((await db.profiles.get('me'))?.goal).toBeUndefined()
+   b.tables.profiles=[{id:'me',name:'Другой профиль',goal:'invented'}]
+   await expect(restoreBackup(b,db)).rejects.toThrow('Некорректная запись')
+   expect((await db.profiles.get('me'))?.name).toBe('Прежний профиль')
  })
  it('отклоняет повторы и недействительную дату, не меняет существующие записи',async()=>{
    const db=fresh()

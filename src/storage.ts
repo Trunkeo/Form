@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie'
+import type { Goal } from './goals/goal'
 import { nutritionSchema } from './nutrition/schema'
 import { workoutSchema } from './workout/schema'
 import { progressSchema } from './progress/schema'
@@ -6,6 +7,7 @@ import { progressSchema } from './progress/schema'
 export interface UserProfile {
   id: 'me'
   name: string
+  goal?: Goal
   heightCm?: number
   weightKg?: number
   onboardingDone?: boolean
