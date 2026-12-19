@@ -3,6 +3,7 @@ import json, os, re, tempfile, threading
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import sync_playwright, expect
 
 def button(page, title): return page.get_by_role('button', name=title, exact=True)
@@ -98,6 +99,40 @@ with tempfile.TemporaryDirectory() as td, sync_playwright() as pw:
  button(p,'Добавить еду').click();button(p,'Штрихкод / онлайн').click();p.get_by_label('Штрихкод').fill('3017620422003');button(p,'Проверить').click();expect(p.get_by_text('Нет интернета.',exact=False)).to_be_visible()
  nav(p,'Прогресс');expect(p.get_by_role('heading',name='Прогресс')).to_be_visible();p.locator('.p-segment').get_by_role('button',name='Тренировки',exact=True).click();expect(p.get_by_role('heading',name='История упражнения')).to_be_visible();fit(p)
  assert not errors,errors
- print('PASS: goal routing/persistence, adult estimate, teen gate, subpath PWA, Russian food, recipe/edit, saved workout/rest/previous, body chart, valid/invalid backup, offline reload and local search, mobile width and no page errors.')
+ # Keep the no-network PWA check above independent of this mocked provider.
+ c2=browser.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,service_workers='block')
+ p2=c2.new_page();p2.set_default_timeout(10000);requests=[]
+ def search_off(route):
+  query=parse_qs(urlsplit(route.request.url).query)
+  requests.append(query['search_terms'][0])
+  route.fulfill(json={'products':[{'code':'1234567890128','product_name_ru':'Пельмени тестовые','brands':'Тест','product_quantity_unit':'g','nutriments':{'energy-kcal_100g':220,'proteins_100g':10,'fat_100g':12,'carbohydrates_100g':18}}]})
+ c2.route('https://world.openfoodfacts.org/cgi/search.pl?**',search_off)
+ p2.goto(URL);button(p2,'Пропустить').click();button(p2,'Добавить еду').click();button(p2,'Текст').click()
+ p2.get_by_label('Что съел').fill('200 г пельменей, 150 г борща')
+ button(p2,'Разобрать текст').click()
+ lookups=p2.get_by_role('region',name='Другие источники');expect(lookups).to_have_count(2)
+ assert not requests
+ lookups.first.get_by_role('button',name='В Open Food Facts').click()
+ p2.get_by_role('button',name=re.compile('^Пельмени тестовые')).click()
+ expect(p2.get_by_role('heading',name='Сверить с этикеткой')).to_be_visible()
+ button(p2,'Сохранить продукт').click()
+ expect(p2.get_by_label('Количество',exact=True).first).to_have_value('200')
+ assert requests==['пельменей'],requests
+ button(p2,'В справочнике блюд').click()
+ p2.get_by_role('button',name=re.compile(r'^Борщ \(справочный вариант\)')).click()
+ expect(p2.get_by_label('Количество',exact=True).nth(1)).to_have_value('150')
+ assert requests==['пельменей'],requests
+ button(p2,'Записать всё').click()
+ expect(p2.get_by_text('200 г · 440 ккал')).to_be_visible()
+ expect(p2.get_by_text('150 г · 30 ккал')).to_be_visible()
+ c2.set_offline(True)
+ button(p2,'Добавить еду').click()
+ p2.get_by_label('Продукт').fill('Пельмени тестовые')
+ expect(p2.get_by_role('region',name='Добавить еду').get_by_role('button',name=re.compile('^Пельмени тестовые'))).to_be_visible()
+ p2.get_by_label('Продукт').fill('борщ')
+ expect(p2.get_by_role('region',name='Добавить еду').get_by_role('button',name=re.compile('^Борщ'))).to_be_visible()
+ fit(p2)
+ c2.close()
+ print('PASS: dish lookup, OFF title-only, portions, offline cache; goal routing/persistence, adult estimate, teen gate, subpath PWA, Russian food, recipe/edit, saved workout/rest/previous, body chart, valid/invalid backup, offline reload and local search, mobile width and no page errors.')
  browser.close()
 
