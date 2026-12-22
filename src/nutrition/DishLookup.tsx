@@ -36,11 +36,10 @@ export default function DishLookup({query,products,onSelect,onRemote}:Props){
     const cached=products.find(p=>p.id==='off-'+row.barcode || (p.barcode && keys.includes(p.barcode)));
     if(cached)onSelect(cached);else onRemote(row);
   }
-  return <section className="n-card n-stack" aria-label="Другие источники">
-    <h4>Поиск за пределами личной базы</h4>
-    <p className="n-muted">Для обычного блюда выбери справочник. Для готового блюда с упаковки проверь марку и этикетку.</p>
+  return <section className="n-lookup n-stack" aria-label="Другие источники">
+    <h4>Другие источники</h4>
     <div className="n-actions"><button type="button" disabled={busy} onClick={()=>search('reference')}>В справочнике блюд</button><button type="button" disabled={busy||q.length<3} onClick={()=>search('packaged')}>В Open Food Facts</button></div>
-    <small>Кнопка Open Food Facts отправит только показанный запрос «{q}». FORM не прикладывает профиль или записи дневника.</small>
+    <small>Open Food Facts получит только запрос «{q}».</small>
     {busy&&<p role="status">Ищу или сохраняю…</p>}{message&&<p role="status">{message}</p>}
     {results?.kind==='reference'&&results.rows.length>0&&<div className="n-stack"><p>Справочные примеры · рецепт и КБЖУ твоей порции могут отличаться.</p>{results.rows.map(row=><button type="button" key={row.id} className="n-result" disabled={busy} onClick={()=>chooseReference(row)}><b>{row.name}</b><small>≈ {fmt(row.per100.kcal,0)} ккал / 100 {row.base==='g'?'г':'мл'} · {row.sourceLabel}</small></button>)}</div>}
     {results?.kind==='packaged'&&results.rows.length>0&&<div className="n-stack"><p>Готовые продукты · Open Food Facts (ODbL / DbCL)</p>{results.rows.map(row=><button type="button" key={row.barcode} className="n-result" disabled={busy} onClick={()=>choosePackaged(row)}><b>{row.name}</b><small>{row.brand||row.barcode}{Object.values(row.per100).some(x=>x===undefined)?' · КБЖУ неполные':''}</small></button>)}</div>}

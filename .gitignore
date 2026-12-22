@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.local
 __pycache__/
+
+/node_modules

@@ -4,14 +4,14 @@ import { estimateMaintenance } from './goals'
 
 export function GoalField({ goal, onChange }: { goal?: Goal; onChange: (goal?: Goal) => void }) {
   return <section className="stack" aria-labelledby="goal-title">
-    <h2 id="goal-title">Какая у тебя цель?</h2>
+    <h3 id="goal-title">Цель</h3>
     <label className="field">Основная цель
       <select value={goal ?? ''} onChange={e => onChange(isGoal(e.target.value) ? e.target.value : undefined)}>
         <option value="">Пока без цели</option>
         {Object.entries(GOALS).map(([id, value]) => <option key={id} value={id}>{value.label}</option>)}
       </select>
     </label>
-    {goal && <p className="muted small">{GOALS[goal].detail} Цель не меняет ориентиры питания автоматически.</p>}
+    {goal && <details><summary className="small muted">Как работает цель</summary><p className="muted small">{GOALS[goal].detail} Цель не меняет ориентиры питания автоматически.</p></details>}
   </section>
 }
 

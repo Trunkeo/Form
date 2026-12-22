@@ -55,12 +55,12 @@ export default function BackupPanel() {
       setPersist(ok ? 'Браузер разрешил постоянное хранилище. Резервные копии всё равно полезны.' : 'Браузер не предоставил это разрешение. Резервные копии остаются доступными.')
     } catch {setPersist('Не удалось проверить разрешение.')}
   }
-  return <section className="card backup-panel">
-    <h2>Резервные копии</h2>
-    <p>iOS может очистить данные сайта. Храни JSON-копию в «Файлах» отдельно от приложения.</p>
-    {reminder && <p className="muted">Если давно не сохранял копию, сейчас можно выгрузить её целиком.</p>}
+  return <section className="card stack backup-panel">
+    <div className="row spread"><h2>Резервные копии</h2><button type="button" className="primary" onClick={()=>void exportFile()} disabled={busy}><Download size={16}/> Экспорт JSON</button></div>
+    <p className="small muted">iOS может очистить локальные данные. Храни JSON отдельно.</p>
+    {reminder && <p className="small muted">Нет свежей копии.</p>}
+    <details className="backup-more"><summary>Импорт и хранилище</summary><div className="stack">
     <div className="backup-actions">
-      <button type="button" className="primary" onClick={()=>void exportFile()} disabled={busy}><Download size={17}/> Экспорт JSON</button>
       <label className="backup-input"><Upload size={17}/> Проверить файл для импорта
         <input type="file" accept=".json,application/json" disabled={busy} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';void read(f)}}/>
       </label>
@@ -72,8 +72,8 @@ export default function BackupPanel() {
     </div>}
     {previous && <button type="button" onClick={()=>download(previous.json,'-до-импорта')}>Скачать копию до последнего импорта</button>}
     <button type="button" onClick={()=>void askStorage()}>Запросить постоянное хранилище</button>
-    {persist && <p className="muted" role="status">{persist}</p>}
+    {persist && <p className="muted" role="status">{persist}</p>}</div></details>
     {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
-    <style>{'.backup-actions{display:flex;flex-wrap:wrap;gap:.6rem}.backup-input{position:relative;display:flex;align-items:center;gap:.5rem;padding:10px 12px;border:1px solid #3c4439;border-radius:12px;min-height:44px;cursor:pointer}.backup-input:focus-within{outline:2px solid #B7D99A}.backup-input input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.backup-confirm{margin:12px 0;padding:12px;border:1px solid #3c4439;border-radius:12px}.backup-panel>button{margin-top:8px}.backup-panel button{display:inline-flex;align-items:center;gap:7px}.backup-panel p{white-space:normal}'}</style>
+    <style>{'.backup-actions{display:flex;flex-wrap:wrap;gap:.6rem}.backup-input{position:relative;display:flex;align-items:center;gap:.5rem;padding:10px 12px;border:1px solid #3c4439;border-radius:8px;min-height:44px;cursor:pointer}.backup-input:focus-within{outline:2px solid #B7D99A}.backup-input input{opacity:0;position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.backup-confirm{margin:4px 0;padding:8px;border:1px solid #3c4439;border-radius:12px}.backup-panel>button{margin-top:8px}.backup-panel button{display:inline-flex;align-items:center;gap:7px}.backup-panel p{white-space:normal}'}</style>
   </section>
 }
